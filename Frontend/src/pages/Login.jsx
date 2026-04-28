@@ -24,6 +24,20 @@ export default function Login() {
         setLoading(true);
         setError("");
 
+        // MOCK LOGIN: admin / admin123
+        if (correo === "admin" && password === "admin123") {
+            const mockUser = {
+                id: 1,
+                correo: "admin",
+                rol: "Administrador",
+                nombre: "Administrador"
+            };
+            localStorage.setItem("usuario", JSON.stringify(mockUser));
+            nav("/administrador");
+            setLoading(false);
+            return;
+        }
+
         try {
             const res = await api.post("/usuarios/login", { correo, password });
             
