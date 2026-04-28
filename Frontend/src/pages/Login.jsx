@@ -24,20 +24,6 @@ export default function Login() {
         setLoading(true);
         setError("");
 
-        // MOCK LOGIN: admin / admin123
-        if (correo === "admin" && password === "admin123") {
-            const mockUser = {
-                id: 1,
-                correo: "admin",
-                rol: "Administrador",
-                nombre: "Administrador"
-            };
-            localStorage.setItem("usuario", JSON.stringify(mockUser));
-            nav("/administrador");
-            setLoading(false);
-            return;
-        }
-
         try {
             const res = await api.post("/usuarios/login", { correo, password });
             
@@ -105,10 +91,10 @@ export default function Login() {
                             label="Correo"
                             variant="filled"
                             fullWidth
-                            type="email"
+                            type="text"
                             value={correo}
                             onChange={(e) => setCorreo(e.target.value)}
-                            error={!!error && !esCorreoValido(correo)}
+                            error={!!error}
                             InputProps={{ startAdornment: <EmailIcon sx={{ mr: 1, color: "grey.400" }} /> }}
                             sx={{ input: { color: "white" }, label: { color: "#ccc" } }}
                         />
@@ -136,7 +122,7 @@ export default function Login() {
                             variant="contained"
                             size="large"
                             onClick={handleLogin}
-                            disabled={loading || !correo || !password || !esCorreoValido(correo)}
+                            disabled={loading || !correo || !password}
                             sx={{ mt: 2, borderRadius: 3 }}
                         >
                             {loading ? "Verificando..." : "Iniciar sesion"}
