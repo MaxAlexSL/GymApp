@@ -2,7 +2,7 @@ const db = require('../db/connection');
 
 // ✅ Obtener todas las asistencias con información del usuario y la clase
 async function obtenerAsistencias() {
-  const [rows] = await db.query(`
+  const result = await db.query(`
     SELECT a.id, 
            u.nombre AS usuario,
            c.nombre AS clase,
@@ -15,37 +15,37 @@ async function obtenerAsistencias() {
     JOIN clases c ON h.id_clase = c.id
     ORDER BY a.fecha_asistencia DESC
   `);
-  return rows;
+  return result.rows;
 }
 
 // ✅ Obtener asistencia por ID
 async function obtenerAsistenciaPorId(id) {
-  const [rows] = await db.query('SELECT * FROM asistencias WHERE id = ?', [id]);
-  return rows[0];
+  const result = await db.query('SELECT * FROM asistencias WHERE id = $1', [id]);
+  return result.rows[0];
 }
 
 // ✅ Registrar asistencia
 async function registrarAsistencia({ id_reserva, presente }) {
-  const [result] = await db.query(
-    'INSERT INTO asistencias (id_reserva, presente, fecha_asistencia) VALUES (?, ?, CURRENT_DATE)',
+  const result = await db.query(
+    'INSERT INTO asistencias (id_reserva, presente, fecha_asistencia) VALUES ($1, $2, CURRENT_DATE) RETURNING id',
     [id_reserva, presente]
   );
-  return result.insertId;
+  return result.rows[0].id;
 }
 
 // ✅ Actualizar asistencia
 async function actualizarAsistencia(id, { presente }) {
-  const [result] = await db.query(
-    'UPDATE asistencias SET presente = ? WHERE id = ?',
+  const result = await db.query(
+    'UPDATE asistencias SET presente = $1 WHERE id = $2',
     [presente, id]
   );
-  return result.affectedRows;
+  return result.rowCount;
 }
 
 // ✅ Eliminar asistencia
 async function eliminarAsistencia(id) {
-  const [result] = await db.query('DELETE FROM asistencias WHERE id = ?', [id]);
-  return result.affectedRows;
+  const result = await db.query('DELETE FROM asistencias WHERE id = $1', [id]);
+  return result.rowCount;
 }
 
 module.exports = {

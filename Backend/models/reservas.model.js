@@ -2,7 +2,7 @@ const db = require('../db/connection');
 
 // ✅ Obtener todas las reservas con datos del usuario, clase y horario
 async function obtenerReservas() {
-  const [rows] = await db.query(`
+  const result = await db.query(`
     SELECT r.id, 
            u.nombre AS usuario, 
            c.nombre AS clase,
@@ -14,40 +14,40 @@ async function obtenerReservas() {
     JOIN clases c ON h.id_clase = c.id
     ORDER BY r.fecha_reserva DESC
   `);
-  return rows;
+  return result.rows;
 }
 
 // ✅ Obtener reserva por ID
 async function obtenerReservaPorId(id) {
-  const [rows] = await db.query(
-    `SELECT * FROM reservas WHERE id = ?`,
+  const result = await db.query(
+    `SELECT * FROM reservas WHERE id = $1`,
     [id]
   );
-  return rows[0];
+  return result.rows[0];
 }
 
 // ✅ Crear una nueva reserva
 async function crearReserva({ id_usuario, id_horario }) {
-  const [result] = await db.query(
-    `INSERT INTO reservas (id_usuario, id_horario, estado) VALUES (?, ?, 'Pendiente')`,
+  const result = await db.query(
+    `INSERT INTO reservas (id_usuario, id_horario, estado) VALUES ($1, $2, 'Pendiente') RETURNING id`,
     [id_usuario, id_horario]
   );
-  return result.insertId;
+  return result.rows[0].id;
 }
 
 // ✅ Actualizar estado de una reserva
 async function actualizarReserva(id, { estado }) {
-  const [result] = await db.query(
-    `UPDATE reservas SET estado = ? WHERE id = ?`,
+  const result = await db.query(
+    `UPDATE reservas SET estado = $1 WHERE id = $2`,
     [estado, id]
   );
-  return result.affectedRows;
+  return result.rowCount;
 }
 
 // ✅ Eliminar reserva
 async function eliminarReserva(id) {
-  const [result] = await db.query(`DELETE FROM reservas WHERE id = ?`, [id]);
-  return result.affectedRows;
+  const result = await db.query(`DELETE FROM reservas WHERE id = $1`, [id]);
+  return result.rowCount;
 }
 
 module.exports = { obtenerReservas, obtenerReservaPorId, crearReserva, actualizarReserva, eliminarReserva };

@@ -2,13 +2,14 @@ const UsuariosModel = require('../models/usuarios.model');
 const db = require('../db/connection');
 const bcrypt = require('bcrypt');
 
-// ✅ Obtener todos
+// ✅ Obtener todos (SQLite)
 exports.getUsuarios = async (req, res) => {
     try {
         const usuarios = await UsuariosModel.obtenerUsuarios();
         res.json(usuarios);
     } catch (error) {
-        res.status(500).json({ mensaje: 'Error al obtener usuarios', error });
+        console.error('Error al obtener usuarios:', error);
+        res.status(500).json({ mensaje: 'Error al obtener usuarios', error: error.message });
     }
 };
 
@@ -29,7 +30,7 @@ exports.getUsuarioById = async (req, res) => {
     }
 };
 
-// ✅ Crear con Clave Encriptada y Detalle de Entrenador
+// ✅ Crear con Clave Encriptada (SQLite)
 exports.createUsuario = async (req, res) => {
     try {
         const { password, ...datosRestantes } = req.body;
@@ -41,7 +42,6 @@ exports.createUsuario = async (req, res) => {
         // Combinar datos con la clave encriptada
         const payloadCompleto = { ...datosRestantes, password: hashedPassword };
 
-        // El modelo se encarga de repartir en las tablas usuarios y entrenadores
         const id = await UsuariosModel.crearUsuario(payloadCompleto);
         
         res.status(201).json({ id, mensaje: 'Usuario registrado exitosamente' });
@@ -100,29 +100,27 @@ exports.deleteUsuario = async (req, res) => {
     }
 };
 
-// ✅ Login
+// ✅ Login (PostgreSQL)
 exports.login = async (req, res) => {
     const { correo, password } = req.body;
     try {
-        const [rows] = await db.execute(
-            `SELECT u.*, r.nombre AS rol 
-             FROM usuarios u 
-             INNER JOIN roles r ON u.id_rol = r.id 
-             WHERE u.correo = ? AND u.activo = 1`,
+        const result = await db.query(
+            `SELECT * FROM usuarios WHERE correo = $1`,
             [correo]
         );
-
-        if (rows.length === 0) {
-            return res.status(401).json({ mensaje: "Usuario no encontrado o inactivo" });
+        
+        const usuario = result.rows[0];
+        
+        if (!usuario) {
+            return res.status(401).json({ mensaje: "Usuario no encontrado" });
         }
 
-        const usuario = rows[0];
         const match = await bcrypt.compare(password, usuario.password);
 
         if (!match) return res.status(401).json({ mensaje: "Contraseña incorrecta" });
 
         delete usuario.password;
-        res.json(usuario); 
+        res.json(usuario);
     } catch (error) {
         res.status(500).json({ error: "Error interno del servidor" });
     }

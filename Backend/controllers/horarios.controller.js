@@ -77,24 +77,32 @@ exports.getHorariosByInstructor = async (req, res) => {
       FROM horarios h
       INNER JOIN clases c ON h.id_clase = c.id
       LEFT JOIN reservas r ON r.id_horario = h.id AND r.estado != 'Cancelada'
-      WHERE c.id_entrenador = ?
+      WHERE c.id_entrenador = $1
       GROUP BY h.id, h.dia_semana, h.hora_inicio, h.hora_fin, h.capacidad, c.nombre, c.descripcion, c.id
       ORDER BY 
-        FIELD(h.dia_semana, 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'),
+        CASE h.dia_semana
+          WHEN 'Lunes' THEN 1
+          WHEN 'Martes' THEN 2
+          WHEN 'Miércoles' THEN 3
+          WHEN 'Jueves' THEN 4
+          WHEN 'Viernes' THEN 5
+          WHEN 'Sábado' THEN 6
+          WHEN 'Domingo' THEN 7
+        END,
         h.hora_inicio ASC
     `;
     
-    const [horarios] = await db.query(query, [instructorId]);
+    const result = await db.query(query, [instructorId]);
     
     // Calcular cupos disponibles y porcentaje de ocupación
-    const horariosConCupos = horarios.map(h => ({
+    const horariosConCupos = result.rows.map(h => ({
       ...h,
       cupos_ocupados: parseInt(h.reservas_count) || 0,
       cupos_disponibles: h.capacidad - (parseInt(h.reservas_count) || 0),
       porcentaje_ocupacion: Math.round(((parseInt(h.reservas_count) || 0) / h.capacidad) * 100)
     }));
     
-    console.log(`✅ Se encontraron ${horarios.length} horarios para el instructor`);
+    console.log(`✅ Se encontraron ${result.rows.length} horarios para el instructor`);
     
     res.json(horariosConCupos);
     
@@ -125,15 +133,15 @@ exports.getReservasByHorario = async (req, res) => {
         u.telefono
       FROM reservas r
       INNER JOIN usuarios u ON r.id_usuario = u.id
-      WHERE r.id_horario = ?
+      WHERE r.id_horario = $1
       ORDER BY r.fecha_reserva DESC
     `;
     
-    const [reservas] = await db.query(query, [horarioId]);
+    const result = await db.query(query, [horarioId]);
     
-    console.log(`✅ Se encontraron ${reservas.length} reservas para el horario`);
+    console.log(`✅ Se encontraron ${result.rows.length} reservas para el horario`);
     
-    res.json(reservas);
+    res.json(result.rows);
     
   } catch (error) {
     console.error('❌ Error al obtener reservas del horario:', error);

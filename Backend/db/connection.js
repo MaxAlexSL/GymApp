@@ -1,22 +1,20 @@
-const mysql = require('mysql2');
+const { Pool } = require('pg');
+require('dotenv').config();
 
-const pool = mysql.createPool({
-  host: '127.0.0.1',
-  port: 3306,
-  user: 'root',
-  password: '',
-  database: 'db_gimnasio',
-  waitForConnections: true,
-  connectionLimit: 10,
+const pool = new Pool({
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT,
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
 });
 
-pool.getConnection((err, connection) => {
-  if (err) {
-    console.error('❌ Error al conectar con MySQL:', err.message);
-  } else {
-    console.log('✅ Conexión exitosa a MySQL (pool)');
-    connection.release();
-  }
+pool.on('connect', () => {
+  console.log('✅ Conexión exitosa a PostgreSQL');
 });
 
-module.exports = pool.promise(); // 👈 aquí usamos promesas
+pool.on('error', (err) => {
+  console.error('❌ Error de conexión a PostgreSQL:', err.message);
+});
+
+module.exports = pool;

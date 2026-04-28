@@ -4,7 +4,7 @@ exports.reporteAsistencias = async (req, res) => {
     try {
         const { inicio, fin } = req.query;
 
-        const [rows] = await db.query(`
+        const result = await db.query(`
         SELECT 
             DATE(a.fecha_asistencia) AS fecha,
             c.nombre AS clase,
@@ -16,12 +16,12 @@ exports.reporteAsistencias = async (req, res) => {
         INNER JOIN clases c ON c.id = h.id_clase
         INNER JOIN usuarios u ON u.id = c.id_entrenador
         WHERE a.presente = 1
-            AND a.fecha_asistencia BETWEEN ? AND ?
+            AND a.fecha_asistencia BETWEEN $1 AND $2
         GROUP BY fecha, clase, entrenador
         ORDER BY fecha ASC
         `, [inicio, fin]);
 
-        res.json(rows);
+        res.json(result.rows);
 
     } catch (error) {
         res.status(500).json({ error: error.message });

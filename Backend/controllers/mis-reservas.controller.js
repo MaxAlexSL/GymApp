@@ -5,7 +5,7 @@ exports.getMisReservas = async (req, res) => {
         const correo = req.query.correo;
         if (!correo) return res.status(400).json({ error: "Falta el correo" });
 
-        const [rows] = await db.execute(
+        const result = await db.query(
         `SELECT 
             r.id,
             c.nombre AS clase,
@@ -17,12 +17,12 @@ exports.getMisReservas = async (req, res) => {
         JOIN usuarios u ON u.id = r.id_usuario
         JOIN horarios h ON h.id = r.id_horario
         JOIN clases c ON c.id = h.id_clase
-        WHERE u.correo = ?
+        WHERE u.correo = $1
         ORDER BY r.fecha_reserva DESC`,
         [correo]
         );
 
-        res.json(rows);
+        res.json(result.rows);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -34,11 +34,11 @@ exports.createMiReserva = async (req, res) => {
     try {
         const correo = req.user.correo; // usuario logueado
         const { id_horario } = req.body;
-        const [result] = await db.execute(
-        `INSERT INTO reservas (id_usuario, id_horario, estado) VALUES ((SELECT id FROM usuarios WHERE correo = ?), ?, 'Confirmada')`,
+        const result = await db.query(
+        `INSERT INTO reservas (id_usuario, id_horario, estado) VALUES ((SELECT id FROM usuarios WHERE correo = $1), $2, 'Confirmada') RETURNING id`,
         [correo, id_horario]
         );
-        res.json({ id: result.insertId, mensaje: "Reserva creada con éxito" });
+        res.json({ id: result.rows[0].id, mensaje: "Reserva creada con éxito" });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -49,8 +49,8 @@ exports.deleteMiReserva = async (req, res) => {
     try {
         const correo = req.user.correo; // usuario logueado
         const { id } = req.params;
-        const [result] = await db.execute(`DELETE FROM reservas WHERE id = ? AND id_usuario = (SELECT id FROM usuarios WHERE correo = ?)`, [id, correo]);
-        if (result.affectedRows === 0) return res.status(404).json({ error: 'Reserva no encontrada' });
+        const result = await db.query(`DELETE FROM reservas WHERE id = $1 AND id_usuario = (SELECT id FROM usuarios WHERE correo = $2)`, [id, correo]);
+        if (result.rowCount === 0) return res.status(404).json({ error: 'Reserva no encontrada' });
         res.json({ mensaje: "Reserva eliminada con éxito" });
     } catch (error) {
         res.status(500).json({ error: error.message });

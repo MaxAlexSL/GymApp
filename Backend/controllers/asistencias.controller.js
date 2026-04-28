@@ -77,15 +77,15 @@ exports.getClasesInstructor = async (req, res) => {
         descripcion,
         cupos
       FROM clases
-      WHERE id_entrenador = ? AND activo = TRUE
+      WHERE id_entrenador = $1 AND activo = TRUE
       ORDER BY nombre ASC
     `;
     
-    const [clases] = await db.query(query, [instructorId]);
+    const result = await db.query(query, [instructorId]);
     
-    console.log(`✅ Se encontraron ${clases.length} clases`);
+    console.log(`✅ Se encontraron ${result.rows.length} clases`);
     
-    res.json(clases);
+    res.json(result.rows);
     
   } catch (error) {
     console.error('❌ Error al obtener clases:', error);
@@ -111,17 +111,25 @@ exports.getHorariosByClase = async (req, res) => {
         hora_fin,
         capacidad
       FROM horarios
-      WHERE id_clase = ?
+      WHERE id_clase = $1
       ORDER BY 
-        FIELD(dia_semana, 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'),
+        CASE dia_semana
+          WHEN 'Lunes' THEN 1
+          WHEN 'Martes' THEN 2
+          WHEN 'Miércoles' THEN 3
+          WHEN 'Jueves' THEN 4
+          WHEN 'Viernes' THEN 5
+          WHEN 'Sábado' THEN 6
+          WHEN 'Domingo' THEN 7
+        END,
         hora_inicio ASC
     `;
     
-    const [horarios] = await db.query(query, [claseId]);
+    const result = await db.query(query, [claseId]);
     
-    console.log(`✅ Se encontraron ${horarios.length} horarios`);
+    console.log(`✅ Se encontraron ${result.rows.length} horarios`);
     
-    res.json(horarios);
+    res.json(result.rows);
     
   } catch (error) {
     console.error('❌ Error al obtener horarios:', error);
@@ -153,16 +161,16 @@ exports.getReservasByHorario = async (req, res) => {
         a.id AS asistencia_id
       FROM reservas r
       INNER JOIN usuarios u ON r.id_usuario = u.id
-      LEFT JOIN asistencias a ON a.id_reserva = r.id AND DATE(a.fecha_asistencia) = CURDATE()
-      WHERE r.id_horario = ? AND r.estado = 'Confirmada'
+      LEFT JOIN asistencias a ON a.id_reserva = r.id AND a.fecha_asistencia = CURRENT_DATE
+      WHERE r.id_horario = $1 AND r.estado = 'Confirmada'
       ORDER BY u.nombre ASC, u.apellido ASC
     `;
     
-    const [reservas] = await db.query(query, [horarioId]);
+    const result = await db.query(query, [horarioId]);
     
-    console.log(`✅ Se encontraron ${reservas.length} reservas confirmadas`);
+    console.log(`✅ Se encontraron ${result.rows.length} reservas confirmadas`);
     
-    res.json(reservas);
+    res.json(result.rows);
     
   } catch (error) {
     console.error('❌ Error al obtener reservas:', error);
@@ -185,19 +193,19 @@ exports.marcarAsistencia = async (req, res) => {
     console.log('✅ Marcando asistencia:', { id_reserva, presente });
     
     // Verificar si ya existe un registro de asistencia para hoy
-    const [existente] = await db.query(
+    const existenteResult = await db.query(
       `SELECT id FROM asistencias 
-       WHERE id_reserva = ? AND DATE(fecha_asistencia) = CURDATE()`,
+       WHERE id_reserva = $1 AND fecha_asistencia = CURRENT_DATE`,
       [id_reserva]
     );
     
-    if (existente.length > 0) {
+    if (existenteResult.rows.length > 0) {
       // Actualizar registro existente
       await db.query(
         `UPDATE asistencias 
-         SET presente = ? 
-         WHERE id = ?`,
-        [presente ? 1 : 0, existente[0].id]
+         SET presente = $1 
+         WHERE id = $2`,
+        [presente ? 1 : 0, existenteResult.rows[0].id]
       );
       
       console.log('✅ Asistencia actualizada');
@@ -205,7 +213,7 @@ exports.marcarAsistencia = async (req, res) => {
       // Crear nuevo registro
       await db.query(
         `INSERT INTO asistencias (id_reserva, presente, fecha_asistencia) 
-         VALUES (?, ?, CURDATE())`,
+         VALUES ($1, $2, CURRENT_DATE)`,
         [id_reserva, presente ? 1 : 0]
       );
       

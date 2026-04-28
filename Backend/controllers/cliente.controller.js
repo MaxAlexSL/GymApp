@@ -6,28 +6,47 @@ exports.obtenerClasesDisponibles = async (req, res) => {
   const { dia } = req.query;
 
   try {
-    const [rows] = await db.query(`
-      SELECT 
-        h.id AS horario_id,
-        c.nombre AS clase_nombre,
-        u.nombre AS entrenador,
-        h.dia_semana,
-        h.hora_inicio,
-        h.hora_fin,
-        h.capacidad - COUNT(r.id) AS cupos_disponibles,
-        IF(MAX(r.id_usuario = ?), 1, 0) AS reservado
-      FROM horarios h
-      JOIN clases c ON c.id = h.id_clase
-      JOIN usuarios u ON u.id = c.id_entrenador
-      LEFT JOIN reservas r 
-        ON r.id_horario = h.id AND r.estado = 'Confirmada'
-      WHERE c.activo = 1
-        ${dia ? "AND h.dia_semana = ?" : ""}
-      GROUP BY h.id
-      ORDER BY h.hora_inicio
-    `, dia ? [req.usuario.id, dia] : [req.usuario.id]);
+    const query = dia 
+      ? `SELECT 
+          h.id AS horario_id,
+          c.nombre AS clase_nombre,
+          u.nombre AS entrenador,
+          h.dia_semana,
+          h.hora_inicio,
+          h.hora_fin,
+          h.capacidad - COUNT(r.id) AS cupos_disponibles,
+          CASE WHEN MAX(r.id_usuario = $1) THEN 1 ELSE 0 END AS reservado
+        FROM horarios h
+        JOIN clases c ON c.id = h.id_clase
+        JOIN usuarios u ON u.id = c.id_entrenador
+        LEFT JOIN reservas r 
+          ON r.id_horario = h.id AND r.estado = 'Confirmada'
+        WHERE c.activo = 1
+          AND h.dia_semana = $2
+        GROUP BY h.id
+        ORDER BY h.hora_inicio`
+      : `SELECT 
+          h.id AS horario_id,
+          c.nombre AS clase_nombre,
+          u.nombre AS entrenador,
+          h.dia_semana,
+          h.hora_inicio,
+          h.hora_fin,
+          h.capacidad - COUNT(r.id) AS cupos_disponibles,
+          CASE WHEN MAX(r.id_usuario = $1) THEN 1 ELSE 0 END AS reservado
+        FROM horarios h
+        JOIN clases c ON c.id = h.id_clase
+        JOIN usuarios u ON u.id = c.id_entrenador
+        LEFT JOIN reservas r 
+          ON r.id_horario = h.id AND r.estado = 'Confirmada'
+        WHERE c.activo = 1
+        GROUP BY h.id
+        ORDER BY h.hora_inicio`;
+    
+    const params = dia ? [req.usuario.id, dia] : [req.usuario.id];
+    const result = await db.query(query, params);
 
-    res.json(rows);
+    res.json(result.rows);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error al obtener clases" });
@@ -41,7 +60,7 @@ exports.reservarClase = async (req, res) => {
   try {
     await db.query(`
       INSERT INTO reservas (id_usuario, id_horario, estado)
-      VALUES (?, ?, 'Confirmada')
+      VALUES ($1, $2, 'Confirmada')
     `, [req.usuario.id, idHorario]);
 
     res.json({ message: "Clase reservada" });
@@ -58,7 +77,7 @@ exports.cancelarReserva = async (req, res) => {
     await db.query(`
       UPDATE reservas
       SET estado = 'Cancelada'
-      WHERE id_usuario = ? AND id_horario = ?
+      WHERE id_usuario = $1 AND id_horario = $2
     `, [req.usuario.id, idHorario]);
 
     res.json({ message: "Reserva cancelada" });
