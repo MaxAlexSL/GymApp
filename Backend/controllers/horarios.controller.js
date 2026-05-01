@@ -1,68 +1,50 @@
-const db = require('../db/connection'); // Ajusta según tu configuración
+const db = require('../db/connection');
 
-// ============================================
-// MÉTODOS EXISTENTES (mantén los que ya tienes)
-// ============================================
-
-// ✅ Obtener horarios
 exports.getHorarios = async (req, res) => {
   try {
-    const horarios = await HorariosModel.obtenerHorarios();
-    res.json(horarios);
+    const result = await db.query(`
+      SELECT h.*, c.nombre AS clase_nombre
+      FROM horarios h
+      LEFT JOIN clases c ON h.id_clase = c.id
+      ORDER BY h.dia_semana, h.hora_inicio
+    `);
+    res.json(result.rows);
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al obtener horarios', error });
+    res.status(500).json({ mensaje: 'Error al obtener horarios', error: error.message });
   }
 };
 
-// ✅ Crear horario
 exports.createHorario = async (req, res) => {
   try {
     const { id_clase, dia_semana, hora_inicio, hora_fin, capacidad } = req.body;
     if (!id_clase || !dia_semana || !hora_inicio || !hora_fin)
       return res.status(400).json({ mensaje: 'Faltan campos obligatorios' });
 
-    const id = await HorariosModel.crearHorario({ id_clase, dia_semana, hora_inicio, hora_fin, capacidad });
-    res.status(201).json({ id, mensaje: 'Horario creado correctamente' });
+    const result = await db.query(
+      `INSERT INTO horarios (id_clase, dia_semana, hora_inicio, hora_fin, capacidad)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [id_clase, dia_semana, hora_inicio, hora_fin, capacidad]
+    );
+    res.status(201).json({ id: result.rows[0].id, mensaje: 'Horario creado correctamente' });
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al crear horario', error });
+    res.status(500).json({ mensaje: 'Error al crear horario', error: error.message });
   }
 };
 
-// ✅ Eliminar horario
 exports.deleteHorario = async (req, res) => {
   try {
-    const deleted = await HorariosModel.eliminarHorario(req.params.id);
-    if (deleted === 0) return res.status(404).json({ mensaje: 'Horario no encontrado' });
+    const result = await db.query('DELETE FROM horarios WHERE id = $1', [req.params.id]);
+    if (result.rowCount === 0) return res.status(404).json({ mensaje: 'Horario no encontrado' });
     res.json({ mensaje: 'Horario eliminado correctamente' });
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al eliminar horario', error });
+    res.status(500).json({ mensaje: 'Error al eliminar horario', error: error.message });
   }
 };
 
-
-// exports.getHorarios = async (req, res) => {
-//   // Tu código existente...
-// };
-
-// exports.createHorario = async (req, res) => {
-//   // Tu código existente...
-// };
-
-// exports.deleteHorario = async (req, res) => {
-//   // Tu código existente...
-// };
-
-// ============================================
-// 👇 NUEVOS MÉTODOS PARA INSTRUCTOR
-// ============================================
-
-// GET - Obtener horarios de un instructor con información de reservas
 exports.getHorariosByInstructor = async (req, res) => {
   try {
     const instructorId = req.params.id;
-    
-    console.log('🔍 Buscando horarios para instructor ID:', instructorId);
-    
+
     const query = `
       SELECT 
         h.id,
@@ -91,21 +73,18 @@ exports.getHorariosByInstructor = async (req, res) => {
         END,
         h.hora_inicio ASC
     `;
-    
+
     const result = await db.query(query, [instructorId]);
-    
-    // Calcular cupos disponibles y porcentaje de ocupación
+
     const horariosConCupos = result.rows.map(h => ({
       ...h,
       cupos_ocupados: parseInt(h.reservas_count) || 0,
       cupos_disponibles: h.capacidad - (parseInt(h.reservas_count) || 0),
-      porcentaje_ocupacion: Math.round(((parseInt(h.reservas_count) || 0) / h.capacidad) * 100)
+      porcentaje_ocupacion: h.capacidad > 0 ? Math.round(((parseInt(h.reservas_count) || 0) / h.capacidad) * 100) : 0
     }));
-    
-    console.log(`✅ Se encontraron ${result.rows.length} horarios para el instructor`);
-    
+
     res.json(horariosConCupos);
-    
+
   } catch (error) {
     console.error('❌ Error al obtener horarios del instructor:', error);
     res.status(500).json({ 
@@ -115,13 +94,10 @@ exports.getHorariosByInstructor = async (req, res) => {
   }
 };
 
-// GET - Obtener reservas de un horario específico
 exports.getReservasByHorario = async (req, res) => {
   try {
     const { horarioId } = req.params;
-    
-    console.log('🔍 Buscando reservas para horario ID:', horarioId);
-    
+
     const query = `
       SELECT 
         r.id,
@@ -136,13 +112,11 @@ exports.getReservasByHorario = async (req, res) => {
       WHERE r.id_horario = $1
       ORDER BY r.fecha_reserva DESC
     `;
-    
+
     const result = await db.query(query, [horarioId]);
-    
-    console.log(`✅ Se encontraron ${result.rows.length} reservas para el horario`);
-    
+
     res.json(result.rows);
-    
+
   } catch (error) {
     console.error('❌ Error al obtener reservas del horario:', error);
     res.status(500).json({ 
@@ -151,40 +125,3 @@ exports.getReservasByHorario = async (req, res) => {
     });
   }
 };
-
-// const HorariosModel = require('../models/horarios.model');
-
-// // ✅ Obtener horarios
-// exports.getHorarios = async (req, res) => {
-//   try {
-//     const horarios = await HorariosModel.obtenerHorarios();
-//     res.json(horarios);
-//   } catch (error) {
-//     res.status(500).json({ mensaje: 'Error al obtener horarios', error });
-//   }
-// };
-
-// // ✅ Crear horario
-// exports.createHorario = async (req, res) => {
-//   try {
-//     const { id_clase, dia_semana, hora_inicio, hora_fin, capacidad } = req.body;
-//     if (!id_clase || !dia_semana || !hora_inicio || !hora_fin)
-//       return res.status(400).json({ mensaje: 'Faltan campos obligatorios' });
-
-//     const id = await HorariosModel.crearHorario({ id_clase, dia_semana, hora_inicio, hora_fin, capacidad });
-//     res.status(201).json({ id, mensaje: 'Horario creado correctamente' });
-//   } catch (error) {
-//     res.status(500).json({ mensaje: 'Error al crear horario', error });
-//   }
-// };
-
-// // ✅ Eliminar horario
-// exports.deleteHorario = async (req, res) => {
-//   try {
-//     const deleted = await HorariosModel.eliminarHorario(req.params.id);
-//     if (deleted === 0) return res.status(404).json({ mensaje: 'Horario no encontrado' });
-//     res.json({ mensaje: 'Horario eliminado correctamente' });
-//   } catch (error) {
-//     res.status(500).json({ mensaje: 'Error al eliminar horario', error });
-//   }
-// };

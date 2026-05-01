@@ -39,36 +39,3 @@ exports.getMisClases = async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 };
-
-
-// Crear mi clase real (del usuario logueado)
-exports.createMiClase = async (req, res) => {
-    try {
-        const correo = req.user.correo; // usuario logueado
-        const { nombre, descripcion, cupos, dia_semana, hora_inicio, hora_fin } = req.body;
-        const result = await db.query(
-        `INSERT INTO clases (nombre, descripcion, cupos, id_entrenador, activo) VALUES ($1, $2, $3, (SELECT id FROM usuarios WHERE correo = $4), 1) RETURNING id`,
-        [nombre, descripcion, cupos, correo]
-        );
-        await db.query(
-        `INSERT INTO horarios (id_clase, dia_semana, hora_inicio, hora_fin, capacidad) VALUES ($1, $2, $3, $4, $5)`,
-        [result.rows[0].id, dia_semana, hora_inicio, hora_fin, cupos]
-        );
-        res.json({ id: result.rows[0].id, mensaje: "Clase creada con éxito" });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-};
-
-// Eliminar mi clase real (del usuario logueado)
-exports.deleteMiClase = async (req, res) => {
-    try {
-        const correo = req.user.correo; // usuario logueado
-        const { id } = req.params;
-        const result = await db.query(`DELETE FROM clases WHERE id = $1 AND id_entrenador = (SELECT id FROM usuarios WHERE correo = $2)`, [id, correo]);
-        if (result.rowCount === 0) return res.status(404).json({ error: 'Clase no encontrada' });
-        res.json({ mensaje: "Clase eliminada con éxito" });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-};

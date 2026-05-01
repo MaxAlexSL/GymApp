@@ -27,32 +27,3 @@ exports.getMisReservas = async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 };
-
-
-// Crear mi reserva real (del usuario logueado)
-exports.createMiReserva = async (req, res) => {
-    try {
-        const correo = req.user.correo; // usuario logueado
-        const { id_horario } = req.body;
-        const result = await db.query(
-        `INSERT INTO reservas (id_usuario, id_horario, estado) VALUES ((SELECT id FROM usuarios WHERE correo = $1), $2, 'Confirmada') RETURNING id`,
-        [correo, id_horario]
-        );
-        res.json({ id: result.rows[0].id, mensaje: "Reserva creada con éxito" });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-};
-
-// Eliminar mi reserva real (del usuario logueado)
-exports.deleteMiReserva = async (req, res) => {
-    try {
-        const correo = req.user.correo; // usuario logueado
-        const { id } = req.params;
-        const result = await db.query(`DELETE FROM reservas WHERE id = $1 AND id_usuario = (SELECT id FROM usuarios WHERE correo = $2)`, [id, correo]);
-        if (result.rowCount === 0) return res.status(404).json({ error: 'Reserva no encontrada' });
-        res.json({ mensaje: "Reserva eliminada con éxito" });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-};
